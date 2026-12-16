@@ -36,7 +36,7 @@ const server=require('child_process').spawn('runtime/python.exe',['-c','from app
  await page.fill('#w','1024');await page.fill('#h','1024')
  await page.click('#presets button:nth-child(2)')
  await page.waitForFunction(()=>document.querySelector('#storage').innerText.includes('512 × 512'))
- await page.fill('#place','한라산')
+ await page.fill('#place','Hallasan')
  await page.press('#place','Enter')
  await page.waitForFunction(()=>document.querySelector('#lat').value.startsWith('33.36'))
  await page.click('#inspect')

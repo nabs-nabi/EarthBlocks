@@ -5,7 +5,7 @@ import world,voxy_bake
 
 def test_cache():
     with tempfile.TemporaryDirectory() as tmp:
-        root=Path(tmp)/'산'
+        root=Path(tmp)/'mountain'
         def read(x,z,w,h):
             return np.full((h+4,w+4),420),np.full((h,w),24),None
         world.regions(root,64,64,read,-2032,-2033,lambda *a:None,target='26.3')

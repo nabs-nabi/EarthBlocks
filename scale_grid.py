@@ -21,7 +21,7 @@ def grid(folder,inputs,part,progress):
                 for x in range(0,width,1024):
                     dx,dz=min(width-x,1024),min(height-z,1024)
                     win=Window(x,z,dx,dz)
-                    progress('XYZ 동일 축척 적용 · '+filename,z*width+x*dz,width*height)
+                    progress('Applying uniform XYZ scale · '+filename,z*width+x*dz,width*height)
                     a=np.empty((dz,dx),src.dtypes[0])
                     reproject(rasterio.band(src,1),a,dst_transform=out.window_transform(win),dst_crs=src.crs,
                               resampling=Resampling.bilinear if filename=='DEM.tif' else Resampling.nearest,

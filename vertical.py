@@ -30,7 +30,7 @@ class Part:
 def requested(settings):
     if settings.get('vertical')=='split': return 1.
     n=float(settings.get('denominator',1))
-    if not math.isfinite(n) or n<1: raise ValueError('축척 1:N의 N은 1 이상의 숫자여야 합니다.')
+    if not math.isfinite(n) or n<1: raise ValueError('The scale denominator must be a number of at least 1.')
     return n
 
 def pixels(size,scale):
@@ -49,11 +49,11 @@ def mapping(x,z,w,h,a,b,water,target,denominator=1.):
     return Part(x,z,w,h,a,b,low,top,shift,scale)
 
 def plan(ds,water,target,mode,progress,denominator=1.):
-    if mode not in ('fit','split'): raise ValueError('높이 처리 방식을 확인하세요.')
+    if mode not in ('fit','split'): raise ValueError('Check the elevation handling mode.')
     def visit(x,z,w,h):
         a,b=32767,-32768
         for j in range(z,z+h,1024):
-            progress('지형 높이 분석',j-z,h)
+            progress('Analyzing elevation',j-z,h)
             for i in range(x,x+w,1024):
                 g=ds.read(1,window=Window(i,j,min(1024,x+w-i),min(1024,z+h-j)))
                 a,b=min(a,int(g.min())),max(b,int(g.max()))
@@ -63,9 +63,9 @@ def plan(ds,water,target,mode,progress,denominator=1.):
             return
         # A water column deeper than the dimension cannot fit even after a horizontal split.
         if water and a < -SPAN:
-            raise ValueError('수심이 월드 높이를 넘습니다. 1:1 분할에서는 물 채우기를 끄거나 한 월드 자동 맞춤을 선택하세요.')
+            raise ValueError('Water depth exceeds the world height. Disable water filling or choose one-world scaling.')
         if max(w,h)<=32:
-            raise ValueError('32m 구역 하나의 고도차가 게임 한계를 넘습니다. 한 월드 자동 맞춤을 선택하세요.')
+            raise ValueError("A 32 m area exceeds the game's height range. Choose one-world scaling.")
         if w>=h:
             n=(w//64)*32
             yield from visit(x,z,n,h)

@@ -4,7 +4,7 @@ const colors=window.earthPalette.colors.map(c=>new T.Color('#'+c))
 let renderer
 export function show(data){
  const {w,h,before,after}=data,canvas=get('scene')
- if(w<2||h<2)throw Error('미리보기 영역이 2블록 미만입니다. 축척을 조절하세요.')
+ if(w<2||h<2)throw Error('The preview is smaller than two blocks. Adjust the scale.')
  const dialog=get('preview')
  renderer??=new T.WebGLRenderer({canvas,antialias:true})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,10000)
@@ -54,7 +54,7 @@ export function show(data){
      }
    }
    scene.add(plants)
-   get('extent').textContent=(data.saved?'결과 ':'예상 ')+'1:'+Number((data.denominator||1).toFixed(5))+' · 중심 '+w+' × '+h+' 블록 · 나무 '+trees+'그루 · 풀 '+grass+'개'
+   get('extent').textContent=(data.saved?'Exported ':'Estimated ')+'1:'+Number((data.denominator||1).toFixed(5))+' · Center: '+w+' × '+h+' blocks · Trees: '+trees+' · Grass: '+grass
  }
  function select(edited){
    const [y,m,v]=edited?after:before
@@ -72,7 +72,7 @@ export function show(data){
    get('legend').replaceChildren()
    for(const [k,v] of Object.entries(histogram).sort((a,b)=>b[1]-a[1])){
      const label=document.createElement('span')
-     label.textContent=(k==='7'?'물':get('surface').querySelector('[data-id="'+k+'"]').textContent)+' '+(v*100/m.length).toFixed(1)+'%'
+     label.textContent=(k==='7'?'Water':get('surface').querySelector('[data-id="'+k+'"]').textContent)+' '+(v*100/m.length).toFixed(1)+'%'
      label.style.borderLeft='9px solid #'+colors[k].getHexString()
      get('legend').append(label)
    }
@@ -80,7 +80,7 @@ export function show(data){
  }
  get('original').onclick=()=>select(false)
  get('corrected').onclick=()=>select(true)
- get('extent').textContent='중심 '+w+' × '+h+' m · 보정 후 해발 '+low+' ~ '+high+' m'
+ get('extent').textContent='Center: '+w+' × '+h+' m · Refined elevation: '+low+' ~ '+high+' m'
  canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
  canvas.onpointermove=e=>{
    if(!canvas.hasPointerCapture(e.pointerId))return

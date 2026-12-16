@@ -16,14 +16,14 @@ last=0
 def search(query):
     global last
     q=' '.join(query.split())
-    if not 1<=len(q)<=120: raise ValueError('지명은 1~120자로 입력하세요.')
-    key=cache/(hashlib.sha256(q.encode()).hexdigest()+'.json')
+    if not 1<=len(q)<=120: raise ValueError('Enter a place name with 1 to 120 characters.')
+    key=cache/(hashlib.sha256(("en:"+q).encode()).hexdigest()+'.json')
     with search_lock:
         if key.exists(): return json.loads(key.read_text(encoding='utf8'))
         time.sleep(max(0,1.1-(time.monotonic()-last)))
         last=time.monotonic()
         url=os.getenv('EARTHBLOCKS_SEARCH_URL','https://nominatim.openstreetmap.org/search')
-        r=requests.get(url,params=dict(q=q,format='jsonv2',limit=6,**{'accept-language':'ko,en'}),
+        r=requests.get(url,params=dict(q=q,format='jsonv2',limit=6,**{'accept-language':'en'}),
                        headers={'User-Agent':'EarthBlocks-Desktop/1.1 (Minecraft terrain editor)'},timeout=12)
         r.raise_for_status()
         items=[dict(name=a['display_name'],lat=float(a['lat']),lon=float(a['lon'])) for a in r.json()]
@@ -38,7 +38,7 @@ def read_range(session,key,start,size):
         try:
             r=session.get(url,headers={'Range':f'bytes={start}-{start+size-1}'},timeout=20)
             r.raise_for_status()
-            if r.status_code!=206 or len(r.content)!=size: raise ValueError('토지피복 범위 다운로드 실패')
+            if r.status_code!=206 or len(r.content)!=size: raise ValueError('Could not download the land-cover data range.')
             path.write_bytes(r.content)
             return r.content
         except requests.RequestException:
@@ -49,7 +49,7 @@ class Cover:
     def __init__(self,crs,affine,w,h,progress):
         self.crs,self.affine=crs,affine
         l,b,r,t=transform_bounds(crs,'EPSG:4326',*array_bounds(h,w,affine))
-        if b< -60 or t>84: raise ValueError('토지피복 지원 범위 밖입니다. 토지피복을 끄세요.')
+        if b< -60 or t>84: raise ValueError('This area is outside the land-cover coverage. Disable real-world land cover.')
         left,bottom=math.floor(l*12000)-2,math.floor(b*12000)-2
         right,top=math.ceil(r*12000)+2,math.ceil(t*12000)+2
         self.src=from_origin(left/12000,top/12000,1/12000,1/12000)
@@ -58,16 +58,16 @@ class Cover:
             for y in range(bottom//36000,(top-1)//36000+1):
                 for x in range(left//36000,(right-1)//36000+1):
                     key=f'{"N" if y>=0 else "S"}{abs(y*3):02}{"E" if x>=0 else "W"}{abs(x*3):03}'
-                    progress('ESA 토지피복 '+key,0,1)
+                    progress('ESA land cover '+key,0,1)
                     header=read_range(session,key,0,65536)
                     with tifffile.TiffFile(io.BytesIO(header)) as tif:
                         p=tif.pages[0]
                         if p.shape!=(36000,36000) or p.compression not in (8,32946) or p.predictor!=1:
-                            raise ValueError('지원하지 않는 WorldCover 형식입니다.')
+                            raise ValueError('Unsupported WorldCover format.')
                         n=p.tilewidth
                         tx,ty=x*36000-left,top-(y+1)*36000
                         for row in range(max(0,-ty)//n,(min(36000,top-bottom-ty)-1)//n+1):
-                            progress('ESA 토지피복 '+key,row+1,math.ceil(36000/n))
+                            progress('ESA land cover '+key,row+1,math.ceil(36000/n))
                             for col in range(max(0,-tx)//n,(min(36000,right-left-tx)-1)//n+1):
                                 i=row*math.ceil(36000/n)+col
                                 if not p.databytecounts[i]: continue

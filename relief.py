@@ -8,14 +8,14 @@ from world import names,rock_ids
 HALO=24
 def options(d):
     strength=int(d.get('strength',55))
-    if not 0<=strength<=100: raise ValueError('보정 강도는 0~100입니다.')
+    if not 0<=strength<=100: raise ValueError('Refinement strength must be between 0 and 100.')
     result=dict(strength=strength,mode=d.get('mode','natural'),cover=bool(d.get('cover',True)),plants=bool(d.get('plants',True)))
     result.update(rockShading=bool(d.get('rockShading',True)),rockMin=int(d.get('rockMin',1)),rockMax=int(d.get('rockMax',10)))
-    if not 1<=result['rockMin']<=result['rockMax']<=10: raise ValueError('바위 밝기 범위를 확인하세요.')
-    if result['mode'] not in ('natural','custom','single'): raise ValueError('블록 모드를 확인하세요.')
+    if not 1<=result['rockMin']<=result['rockMax']<=10: raise ValueError('Check the rock shade range.')
+    if result['mode'] not in ('natural','custom','single'): raise ValueError('Check the block placement mode.')
     for key,default in [('surface','grass_block'),('soil','dirt'),('core','stone')]:
         v=d.get(key,default)
-        if v not in names or v in ('air','bedrock','water','short_grass','oak_log','oak_leaves'): raise ValueError('블록을 확인하세요.')
+        if v not in names or v in ('air','bedrock','water','short_grass','oak_log','oak_leaves'): raise ValueError('Check the selected block.')
         result[key]=v
     if result['mode']=='single': result.update(soil=result['surface'],core=result['surface'])
     if result['mode']=='natural': result['core']='stone'
@@ -141,7 +141,7 @@ def refine(folder,lat,water,opts,progress):
             counts=np.zeros(len(names),dtype='int64')
             done=0
             for x,z in tile_windows(w,h):
-                progress('지형 보정 및 블록 분포 계산',done,w*h)
+                progress('Refining terrain and selecting blocks',done,w*h)
                 dx,dz=min(512,w-x),min(512,h-z)
                 done+=dx*dz
                 pad=HALO

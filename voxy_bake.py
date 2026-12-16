@@ -33,7 +33,7 @@ def bake(dest,low,top,progress):
                     marker=work/'progress'
                     line=marker.read_text().split() if marker.exists() else []
                     n,total=map(int,line) if len(line)==2 else (0,1)
-                    progress('Voxy LOD 사전 생성',n,total)
+                    progress('Prebuilding Voxy LODs',n,total)
                     try: proc.wait(timeout=.5)
                     except subprocess.TimeoutExpired: pass
             finally:
@@ -41,7 +41,7 @@ def bake(dest,low,top,progress):
                     proc.kill()
                     proc.wait()
         if proc.returncode or not (work/'verified').exists():
-            raise RuntimeError('Voxy LOD 생성 실패 · '+str(log))
+            raise RuntimeError('Voxy LOD generation failed · '+str(log))
         cache=work/'baked'
         config=dict(version=1,disabled=False,sectionStorageConfig=dict(TYPE='Serializer',storage=dict(
             TYPE='CompressionAdaptor',compressor=dict(TYPE='ZSTD',compressionLevel=1),delegate=dict(TYPE='RocksDB'))))

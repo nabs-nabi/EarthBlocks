@@ -40,8 +40,8 @@ def terrain(lat,lon,w,h,folder,progress):
     size=half/2048
     x0,x1=math.floor((l+half)/size)-1,math.ceil((r+half)/size)+1
     y0,y1=math.floor((half-t)/size)-1,math.ceil((half-b)/size)+1
-    if x0<0 or x1>4096: raise ValueError('날짜 변경선에서 더 떨어진 영역을 선택하세요.')
-    if y0<0 or y1>4096: raise ValueError('선택 영역이 고도 타일의 위도 범위를 벗어납니다.')
+    if x0<0 or x1>4096: raise ValueError('Select an area farther from the antimeridian.')
+    if y0<0 or y1>4096: raise ValueError('The area exceeds the latitude coverage of the elevation tiles.')
     # Store the tile mosaic on disk. Bound outstanding futures even on very large maps.
     nx,ny=x1-x0,y1-y0
     mosaic=from_origin(x0*size-half,half-y0*size,size/256,size/256)
@@ -53,14 +53,14 @@ def terrain(lat,lon,w,h,folder,progress):
                 for first in range(0,nx*ny,24):
                     batch=[(x0+i%nx,y0+i//nx) for i in range(first,min(first+24,nx*ny))]
                     for i,a in enumerate(pool.map(tile,batch),first):
-                        progress('고도 다운로드',i+1,nx*ny)
+                        progress('Downloading elevation data',i+1,nx*ny)
                         src.write(a,1,window=Window(i%nx*256,i//nx*256,256,256))
             with rasterio.open(folder/'Source.tif','w',driver='GTiff',width=w,height=h,count=1,dtype='float32',
                        tiled=True,compress='deflate',BIGTIFF='IF_SAFER',crs=crs,transform=from_origin(-w/2,h/2,1,1)) as ds:
                 for z in range(0,h,4096):
                     for x in range(0,w,4096):
                         dx,dz=min(4096,w-x),min(4096,h-z)
-                        progress('GDAL 1m 격자 변환',z*w+x*dz,w*h)
+                        progress('Resampling to a 1 m grid with GDAL',z*w+x*dz,w*h)
                         win=Window(x,z,dx,dz)
                         dest=np.empty((dz,dx),'float32')
                         reproject(rasterio.band(src,1),dest,dst_transform=ds.window_transform(win),dst_crs=crs,
@@ -80,7 +80,7 @@ def storage(w,h,scale=1.):
 
 def dimensions(w,h):
     if not all(k>=32 and k%32==0 for k in (w,h)):
-        raise ValueError('가로·세로는 32m 이상, 32m 단위로 입력하세요.')
+        raise ValueError('Width and length must be positive multiples of 32 m.')
 
 def bounds(a,b,target='1.21.11'):
     part=vertical.mapping(0,0,0,0,a,b,False,target)
@@ -88,35 +88,35 @@ def bounds(a,b,target='1.21.11'):
 
 def build(lat,lon,w,h,water,progress,settings=None):
     target=(settings or {}).get('target','26.3')
-    if target not in VERSIONS: raise ValueError('지원하지 않는 게임 버전입니다.')
+    if target not in VERSIONS: raise ValueError('Unsupported Minecraft version.')
     bake_lod=(settings or {}).get('voxy') is True
     snow_layers=(settings or {}).get('snowLayers') is not False
     if bake_lod:
-        if target!='26.3': raise ValueError('Voxy 사전 생성은 26.3 전용입니다.')
+        if target!='26.3': raise ValueError('Voxy pregeneration is available only for 26.3.')
         import voxy_bake
         voxy_bake.dependencies()
     source=None
     if settings and settings.get('project'):
         source=saved_projects().get(settings['project'])
-        if not source: raise ValueError('저장된 프로젝트를 찾을 수 없습니다.')
+        if not source: raise ValueError('Saved project not found.')
         prior=json.loads((source/'info.json').read_text())
         lat,lon,w,h,water=(prior[k] for k in ('lat','lon','width','length','water'))
         opts=relief.options(dict({'rockShading':False},**prior['settings']))
     else:
         opts=relief.options(settings or {})
     if not (-80<=lat<=80 and -180<=lon<=180):
-        raise ValueError('위도 ±80°, 경도 ±180° 이내로 입력하세요.')
+        raise ValueError('Enter latitude within ±80° and longitude within ±180°.')
     dimensions(w,h)
     denominator=vertical.requested(settings or {})
     estimate=storage(w,h,1/denominator)
     if estimate['free']<estimate['minimum'] and (settings or {}).get('vertical')=='split':
-        raise ValueError(f"월드 파일만 최소 {estimate['minimum']/1e9:,.2f} GB가 필요합니다. 여유 공간 {estimate['free']/1e9:,.2f} GB")
+        raise ValueError(f"World files alone require at least {estimate['minimum']/1e9:,.2f} GB. Available space: {estimate['free']/1e9:,.2f} GB")
     folder=out.parent/'Projects'/datetime.now().strftime('Earth_'+target+'_%Y%m%d_%H%M%S_%f')
     folder.mkdir(parents=True)
     root=folder/'Minecraft'
     with rasterio.Env(GDAL_CACHEMAX=128*1024**2):
         if source:
-            progress('저장된 지형 및 식생 불러오기',0,1)
+            progress('Loading saved terrain and vegetation',0,1)
             for name in ['Source.tif','DEM.tif','Blocks.tif','Plants.tif']:
                 if (source/name).is_file(): shutil.copyfile(source/name,folder/name)
             counts=prior['materials']
@@ -129,7 +129,7 @@ def build(lat,lon,w,h,water,progress,settings=None):
             factor=parts[0].scale
             estimate=storage(w,h,factor)
             if estimate['free']<estimate['minimum']:
-                raise ValueError('실제 적용 축척에 필요한 월드 저장 공간이 부족합니다.')
+                raise ValueError('There is insufficient disk space for the final scale.')
             if factor<1:
                 parts=[scale_grid.grid(folder,(ds,blocks,plants),parts[0],progress)]
                 ds,blocks,plants=[stack.enter_context(rasterio.open(folder/'Output'/name))
@@ -155,10 +155,12 @@ def build(lat,lon,w,h,water,progress,settings=None):
             (folder/'info.json').write_text(json.dumps(info,indent=2))
             if ds.width*ds.height<=67108864 and min(ds.width,ds.height)>=2:
                 Image.fromarray((ds.read(1).astype('int32')+32768).astype('uint16')).save(folder/'Heightmap.png')
-                progress('WorldPainter 프로젝트 생성',0,1)
-                cmd=['WP/WorldPainter/wpscript.exe','terrain.js',str(folder/'Heightmap.png'),str(a+32768),str(max(a+1,b)+32768),str(folder/'terrain.world'),str(max(1,round((b-a)*overall.scale)))]
-                with (folder/'Painter.log').open('wb') as log:
-                    subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
+                painter=Path('WP/WorldPainter/wpscript.exe')
+                if painter.is_file():
+                    progress('Creating the WorldPainter project',0,1)
+                    cmd=[str(painter),'terrain.js',str(folder/'Heightmap.png'),str(a+32768),str(max(a+1,b)+32768),str(folder/'terrain.world'),str(max(1,round((b-a)*overall.scale)))]
+                    with (folder/'Painter.log').open('wb') as log:
+                        subprocess.run(cmd,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
             info['painter']=(folder/'terrain.world').exists()
             soil=None if opts['mode']=='natural' else names.index(opts['soil'])
             done=0
@@ -178,7 +180,7 @@ def build(lat,lon,w,h,water,progress,settings=None):
                 if bake_lod:
                     voxy_bake.bake(dest,part.low,part.top,progress)
                 done+=part.width*part.length//256
-            progress('전체 월드 조감도 생성',0,1)
+            progress('Creating the world overview',0,1)
             ecology.overview(ds,blocks,plants,water,folder)
     actual=sum(f.stat().st_size for f in root.rglob('*') if f.is_file())
     if multi:
@@ -195,10 +197,10 @@ status={'busy':False}
 lock=threading.Lock()
 stop=threading.Event()
 def progress(msg,n,total):
-    if stop.is_set(): raise ValueError('취소했습니다. 작업 중이던 파일은 Worlds에 남아 있습니다.')
+    if stop.is_set(): raise ValueError('Export canceled. Partial output remains in the project folder.')
     status.update(msg=msg,n=n,total=total)
 def run(args):
-    try: status.update(result=build(*args[:-1],progress,args[-1]),msg='완료')
+    try: status.update(result=build(*args[:-1],progress,args[-1]),msg='Done')
     except Exception as e:
         traceback.print_exc()
         status.update(error=str(e))
@@ -262,12 +264,12 @@ def search():
 @app.post('/preview')
 def preview():
     with lock:
-        if status['busy']: return {'error':'월드 생성이 끝난 후 확인하세요.'},409
+        if status['busy']: return {'error':'Wait for the current export to finish.'},409
         try:
             d=request.json
             lat,lon=float(d['lat']),float(d['lon'])
             w,h=min(int(d['w']),320),min(int(d['h']),320)
-            if not (-80<=lat<=80 and -180<=lon<=180 and min(w,h)>=32): raise ValueError('좌표와 크기를 확인하세요.')
+            if not (-80<=lat<=80 and -180<=lon<=180 and min(w,h)>=32): raise ValueError('Check the coordinates and dimensions.')
             with tempfile.TemporaryDirectory() as tmp:
                 folder=Path(tmp)
                 pad=relief.HALO
@@ -304,9 +306,9 @@ def estimate_size():
         w,h=prior['width'],prior['length']
     else:
         w,h=int(d['w']),int(d['h'])
-    if not all(k>=32 and k%32==0 for k in (w,h)): return {'error':'32m 단위로 입력하세요.'},400
+    if not all(k>=32 and k%32==0 for k in (w,h)): return {'error':'Enter dimensions in multiples of 32 m.'},400
     try: factor=1/vertical.requested(d)
-    except (ValueError,TypeError): return {'error':'축척 1:N의 N은 1 이상이어야 합니다.'},400
+    except (ValueError,TypeError): return {'error':'The scale denominator must be at least 1.'},400
     if d.get('project') and d.get('vertical','fit')=='fit':
         span=max(prior['maximum'],0 if prior['water'] else prior['maximum'])-prior['minimum']
         factor=min(factor,vertical.SPAN/max(span,1))
@@ -323,7 +325,7 @@ def start():
             args=float(d['lat']),float(d['lon']),int(d['w']),int(d['h']),bool(d['water']),d
         stop.clear()
         status.clear()
-        status.update(busy=True,msg='시작 중')
+        status.update(busy=True,msg='Starting')
         threading.Thread(target=run,args=(args,),daemon=True).start()
     return {}
 @app.post('/cancel')

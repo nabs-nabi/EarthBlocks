@@ -25,7 +25,7 @@ def meta(root,low,top,spawn,target='1.21.11',level_name=None):
     if target=='26.3':
         # HeightSettings.read expects inclusive physical and placement limits.
         if low%16 or top%16 or not -2032<=low<=-64 or not 320<=top<=2032:
-            raise ValueError('Flexible Build Height 범위를 확인하세요.')
+            raise ValueError('Check the Flexible Build Height range.')
         (root/'flexible-build-height.txt').write_text(
             f'{low} {top-1} {low} {top-1}\n',encoding='ascii')
     else:
@@ -190,7 +190,7 @@ def regions(root,w,h,read,lo,sea,progress,soil=None,core=1,target='1.21.11',*,sn
             with (folder/f'r.{rx}.{rz}.mca').open('wb') as out:
                 out.write(header)
                 for z in range(z0,z1):
-                    progress('청크 생성',done,(right-left)*(south-north))
+                    progress('Writing chunks',done,(right-left)*(south-north))
                     for x in range(x0,x1):
                         i,j=(z-z0)*16,(x-x0)*16
                         halo=heights[i:i+20,j:j+20]
