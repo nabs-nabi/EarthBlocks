@@ -1,0 +1,7 @@
+Flask
+nbtlib
+numpy
+Pillow
+rasterio
+requests
+tifffile

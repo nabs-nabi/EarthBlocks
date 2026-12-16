@@ -1,5 +1,14 @@
 # EarthBlocks · Java 26.3 / 1.21.11
 
+GitHub에서 소스를 받은 경우 Python 3.12와 Node.js를 설치한 뒤, 저장소 루트에서 다음 명령을 실행하세요.
+
+    python -m pip install -r requirements.txt
+    npm ci
+    python -X utf8 app.py
+
+WorldPainter 기능을 사용하려면 Java와 Windows용 WorldPainter를 설치하고, WorldPainter 폴더를 `WP/WorldPainter`에 배치하세요. 해당 폴더에 `wpscript.exe`와 `worldpainter.exe`가 필요합니다.
+
+
 Start.cmd를 실행하세요. 브라우저가 열리지 않으면 http://127.0.0.1:18764 를 여세요. 종료하려면 실행 창을 닫으세요. WorldPainter에는 Java가 필요합니다. 1.21.11 출력에만 기본 Minecraft 경로의 1.21.11.jar가 필요합니다.
 
 기본 출력은 Java 26.3 Fabric입니다. Fabric API와 Flexible Build Height 1.0.8을 설치한 인스턴스에서 여세요. 모드가 없으면 확장 지형을 잃을 수 있습니다. 월드의 flexible-build-height.txt는 물리 최저·최고 Y와 건축 최저·최고 Y를 차례대로 기록합니다. 기본 범위 -64~319를 포함하며 최고 Y도 건축 가능 범위에 포함됩니다. 게임 안에서 /buildheight로 확인하세요.
