@@ -1,0 +1,16 @@
+/build/
+/.gradle/
+/.idea/
+/bin/
+/obj/
+/dist/
+/logs/
+__pycache__/
+node_modules/
+/Projects/
+/runtime/
+/tiles/
+/Worlds/
+/WP/
+*.jar
+*.zip

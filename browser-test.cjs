@@ -1,0 +1,60 @@
+const {chromium}=require('playwright-core')
+const server=require('child_process').spawn('runtime/python.exe',['-c','from app import app;app.run(port=18768)'],{stdio:'ignore',env:{...process.env,EARTHBLOCKS_PORT:'18768'}})
+;(async()=>{
+ let browser
+ try{
+ browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-unsafe-swiftshader']})
+ const page=await browser.newPage()
+ page.on('pageerror',e=>console.log(e.message))
+ for(let i=0;i<40;i++){if(await fetch('http://127.0.0.1:18768/status').catch(()=>null))break;await new Promise(r=>setTimeout(r,150))};await page.goto('http://127.0.0.1:18768/',{waitUntil:'domcontentloaded'})
+ if((await page.locator('#project option').count())>0){
+   await page.click('#replay')
+   await page.waitForSelector('#preview[open]')
+   console.log('saved',await page.innerText('#extent'))
+   await page.keyboard.press('Escape')
+ }
+ if(await page.inputValue('#target')!=='26.3')throw Error('version')
+ await page.selectOption('#target','1.21.11')
+ await page.selectOption('#target','26.3')
+ let alerts=0,starts=0,accept=false
+ await page.route('**/start',route=>{starts++;return route.fulfill({json:{}})})
+ page.on('dialog',async d=>{alerts++;if(accept)await d.accept();else await d.dismiss()})
+ async function submit(w,h){
+   await page.fill('#w',String(w));await page.fill('#h',String(h))
+   await page.click('#go')
+   await page.waitForFunction(()=>!document.getElementById('go').disabled)
+ }
+ await submit(8000,8000)
+ if(alerts!==0||starts!==1)throw Error('threshold')
+ await submit(8032,8000)
+ if(alerts!==1||starts!==1)throw Error('cancel')
+ accept=true
+ await submit(65536,65536)
+ if(alerts!==2||starts!==2)throw Error('confirm')
+ await page.waitForFunction(()=>document.querySelector('#storage').innerText.includes('68.85 GB'))
+ console.log('warning + estimate passed')
+ await page.fill('#w','1024');await page.fill('#h','1024')
+ await page.click('#presets button:nth-child(2)')
+ await page.waitForFunction(()=>document.querySelector('#storage').innerText.includes('512 × 512'))
+ await page.fill('#place','한라산')
+ await page.press('#place','Enter')
+ await page.waitForFunction(()=>document.querySelector('#lat').value.startsWith('33.36'))
+ await page.click('#inspect')
+ await page.waitForSelector('#preview[open]',{timeout:20000})
+ console.log(await page.innerText('#extent'))
+ await page.waitForTimeout(500)
+ await page.locator('#preview').screenshot({path:'sample-preview.png'})
+ await page.keyboard.press('Escape')
+ await page.uncheck('#plants')
+ await page.uncheck('#cover')
+ await page.selectOption('#mode','custom')
+ await page.selectOption('#surface','granite')
+ await page.click('#inspect')
+ await page.waitForSelector('#preview[open]',{timeout:15000}).catch(async()=>{throw Error(await page.innerText('#notice'))})
+ if(!(await page.innerText('#extent')).includes('1:2'))throw Error('preview scale')
+ await page.click('#original')
+ await page.click('#corrected')
+ console.log(await page.innerText('#legend'),await page.innerText('#extent'))
+ }finally{server.kill();if(browser)await browser.close()}
+})()
+
